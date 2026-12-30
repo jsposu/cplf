@@ -354,7 +354,7 @@ function mapThreadRow(row) {
 }
 
 const THREAD_SELECT =
-  'id, title, body, category, tags, author_id, created_at, profiles(id, username, name, avatar_url), forum_upvotes(user_id), forum_replies(id, body, created_at, user_id, profiles(id, username, name, avatar_url))';
+  'id, title, body, category, tags, author_id, created_at, profiles!forum_threads_author_id_fkey(id, username, name, avatar_url), forum_upvotes(user_id), forum_replies(id, body, created_at, user_id, profiles!forum_replies_user_id_fkey(id, username, name, avatar_url))';
 
 export async function apiGetForum() {
   if (!supabase) return [];

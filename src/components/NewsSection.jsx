@@ -36,7 +36,7 @@ export function NewsSection({
 }) {
   const [sourceFilter, setSourceFilter] = useState('global');
   const [query, setQuery] = useState('');
-  const [visibleRest, setVisibleRest] = useState(6);
+  const [visibleCount, setVisibleCount] = useState(9);
 
   const interests = user?.interests || [];
 
@@ -69,9 +69,7 @@ export function NewsSection({
     });
   }, [news, sourceFilter, query, bookmarks, interests]);
 
-  const featuredItem = filtered[0] || null;
-  const restItems = filtered.slice(1);
-  const shownRest = restItems.slice(0, visibleRest);
+  const shownItems = filtered.slice(0, visibleCount);
 
   const tabs = [
     ...(user && interests.length > 0
@@ -87,7 +85,7 @@ export function NewsSection({
     },
   ];
 
-  const renderCard = (item, featured = false) => {
+  const renderCard = (item) => {
     const isSaved = bookmarks.includes(item.id);
     const sev = item.severity || 'info';
     const sevLabel = t.news.severity[sev] || sev;
@@ -98,7 +96,7 @@ export function NewsSection({
     return (
       <article
         key={item.id}
-        className={`osu-news-card spotlight-card sev-${sev} ${stackHits.length ? 'stack-hit' : ''} ${featured ? 'featured' : ''}`}
+        className={`osu-news-card spotlight-card sev-${sev} ${stackHits.length ? 'stack-hit' : ''}`}
         onMouseMove={handleSpotlightMove}
         onClick={() => onSelectArticle(item)}
         role="button"
@@ -240,7 +238,7 @@ export function NewsSection({
                 className={`filter-pill ${tab.secondary ? 'latam-secondary' : ''} ${tab.isForYou ? 'foryou-pill' : ''} ${sourceFilter === tab.id ? 'active' : ''}`}
                 onClick={() => {
                   setSourceFilter(tab.id);
-                  setVisibleRest(6);
+                  setVisibleCount(9);
                 }}
               >
                 {tab.label}
@@ -261,14 +259,14 @@ export function NewsSection({
         </div>
 
         {loading && !news?.length ? (
-          <>
-            <div className="skeleton news-row-featured" style={{ height: 196 }} />
-            <div className="news-grid-3">
-              <div className="skeleton" style={{ height: 196 }} />
-              <div className="skeleton" style={{ height: 196 }} />
-              <div className="skeleton" style={{ height: 196 }} />
-            </div>
-          </>
+          <div className="news-grid-3">
+            <div className="skeleton" style={{ height: 196 }} />
+            <div className="skeleton" style={{ height: 196 }} />
+            <div className="skeleton" style={{ height: 196 }} />
+            <div className="skeleton" style={{ height: 196 }} />
+            <div className="skeleton" style={{ height: 196 }} />
+            <div className="skeleton" style={{ height: 196 }} />
+          </div>
         ) : filtered.length === 0 ? (
           <div className="empty-card">
             <p style={{ margin: '0 0 12px' }}>{t.news.empty}</p>
@@ -285,20 +283,15 @@ export function NewsSection({
           </div>
         ) : (
           <>
-            {featuredItem && (
-              <div className="news-row-featured">{renderCard(featuredItem, true)}</div>
-            )}
-            {shownRest.length > 0 && (
-              <div className="news-grid-3">{shownRest.map((item) => renderCard(item, false))}</div>
-            )}
-            {restItems.length > visibleRest && (
+            <div className="news-grid-3">{shownItems.map((item) => renderCard(item))}</div>
+            {filtered.length > visibleCount && (
               <div className="show-more-wrap">
                 <button
                   type="button"
                   className="show-more-link"
-                  onClick={() => setVisibleRest((v) => v + 6)}
+                  onClick={() => setVisibleCount((v) => v + 6)}
                 >
-                  {t.actions.showMore} ({restItems.length - visibleRest})
+                  {t.actions.showMore} ({filtered.length - visibleCount})
                 </button>
               </div>
             )}

@@ -2,10 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Github, X } from 'lucide-react';
 import { TuxLogo } from './TuxLogo.jsx';
-import { apiSignInGitHubHandle } from '../utils/api.js';
+import { apiSignInWithGitHub } from '../utils/api.js';
 
-export function AuthModal({ t, oauthConfigured, onAuthenticated, onClose }) {
-  const [handle, setHandle] = useState('');
+export function AuthModal({ t, onClose }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -17,22 +16,13 @@ export function AuthModal({ t, oauthConfigured, onAuthenticated, onClose }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const handleQuickLogin = async (e) => {
-    e.preventDefault();
-    const clean = handle.trim().replace(/^@/, '');
-    if (!clean) {
-      setError(t.auth.emptyHandle);
-      return;
-    }
+  const handleOAuthLogin = async () => {
     setLoading(true);
     setError('');
     try {
-      const user = await apiSignInGitHubHandle(clean);
-      onAuthenticated(user);
-      onClose();
+      await apiSignInWithGitHub();
     } catch (err) {
-      setError(err.message);
-    } finally {
+      setError(err.message || 'No se pudo iniciar GitHub OAuth.');
       setLoading(false);
     }
   };
@@ -50,7 +40,7 @@ export function AuthModal({ t, oauthConfigured, onAuthenticated, onClose }) {
     >
       <motion.div
         className="modal-panel"
-        style={{ width: 'min(440px, 100%)' }}
+        style={{ width: 'min(430px, 100%)' }}
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 12 }}
@@ -59,47 +49,37 @@ export function AuthModal({ t, oauthConfigured, onAuthenticated, onClose }) {
       >
         <div className="modal-head">
           <div>
-            <h2 className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <h2 className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
               <TuxLogo size={30} />
               {t.auth.title}
             </h2>
-            <p className="panel-sub" style={{ marginTop: 4 }}>{t.auth.sub}</p>
+            <p className="panel-sub" style={{ marginTop: 6 }}>{t.auth.sub}</p>
           </div>
           <button type="button" className="modal-close" onClick={onClose} aria-label={t.actions.close}>
             <X size={18} />
           </button>
         </div>
 
-        {oauthConfigured && (
-          <a href="/api/auth/github" className="btn-pill primary" style={{ width: '100%' }}>
-            <Github size={16} />
-            {t.auth.oauthBtn}
-          </a>
+        <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-soft)', lineHeight: 1.5 }}>
+          {t.auth.realNote}
+        </p>
+
+        {error && (
+          <div className="error-banner" style={{ margin: 0, fontSize: 12.5 }}>
+            {error}
+          </div>
         )}
 
-        <form onSubmit={handleQuickLogin} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-soft)' }}>
-            {oauthConfigured ? t.auth.orHandle : t.auth.handleLabel}
-          </label>
-          <input
-            type="text"
-            className="field-input"
-            value={handle}
-            onChange={(e) => setHandle(e.target.value)}
-            placeholder="ej. octocat"
-            autoFocus={!oauthConfigured}
-          />
-          {!oauthConfigured && (
-            <p style={{ margin: 0, fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.45 }}>
-              {t.auth.handleNote}
-            </p>
-          )}
-          {error && <div className="error-banner" style={{ margin: 0, fontSize: 12.5 }}>{error}</div>}
-          <button type="submit" className="btn-pill primary" disabled={loading}>
-            <Github size={15} />
-            {loading ? t.auth.signingIn : t.auth.handleBtn}
-          </button>
-        </form>
+        <button
+          type="button"
+          className="btn-pill primary"
+          style={{ width: '100%', padding: '12px 18px', fontSize: 14 }}
+          onClick={handleOAuthLogin}
+          disabled={loading}
+        >
+          <Github size={17} />
+          {loading ? t.auth.signingIn : t.auth.oauthBtn}
+        </button>
       </motion.div>
     </motion.div>
   );

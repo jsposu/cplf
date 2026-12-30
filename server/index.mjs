@@ -299,20 +299,6 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    if (pathname === '/api/auth/github-handle' && method === 'POST') {
-      const body = await readJsonBody(req);
-      const profile = await fetchGitHubPublicProfile(body.handle);
-      const user = upsertGitHubUser(profile);
-      const sessToken = createSession(user.id);
-      sendJson(
-        res,
-        200,
-        { user: sanitizeSelfUser(user) },
-        { 'Set-Cookie': buildSessionCookie(sessToken) }
-      );
-      return;
-    }
-
     if (pathname === '/api/auth/logout' && method === 'POST') {
       clearRequestSession(req);
       sendJson(res, 200, { ok: true }, { 'Set-Cookie': buildClearSessionCookie() });

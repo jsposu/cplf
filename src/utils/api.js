@@ -1,6 +1,4 @@
-const STATIC_USER_KEY = 'cplf_static_user_v1';
-const STATIC_COMMENTS_KEY = 'cplf_static_comments_v1';
-const STATIC_FORUM_KEY = 'cplf_static_forum_v1';
+import { isSupabaseConfigured, supabase } from './supabase.js';
 
 export function isStaticHost() {
   if (typeof window === 'undefined') return false;
@@ -8,62 +6,36 @@ export function isStaticHost() {
   return h.endsWith('.github.io') || h.endsWith('.pages.dev') || h.endsWith('.netlify.app');
 }
 
-function readLocal(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
+function mapProfileRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    githubLogin: row.github_login || '',
+    githubName: row.github_name || '',
+    githubAvatarUrl: row.github_avatar_url || '',
+    username: row.username,
+    name: row.name,
+    avatarUrl: row.avatar_url || '',
+    bio: row.bio || '',
+    interests: Array.isArray(row.interests) ? row.interests : [],
+    readAlertIds: Array.isArray(row.read_alert_ids) ? row.read_alert_ids : [],
+    createdAt: row.created_at,
+  };
+}
+
+function mapPublicAuthor(profile, fallbackId = '') {
+  if (!profile) {
+    return { id: fallbackId, username: 'usuario', name: 'Usuario CPLF', avatarUrl: '' };
   }
+  return {
+    id: profile.id,
+    username: profile.username,
+    name: profile.name,
+    avatarUrl: profile.avatar_url || '',
+  };
 }
 
-function writeLocal(key, val) {
-  try {
-    localStorage.setItem(key, JSON.stringify(val));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-function defaultForumThreads() {
-  const now = new Date().toISOString();
-  const earlier = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
-  const dayAgo = new Date(Date.now() - 22 * 3600 * 1000).toISOString();
-  const mod = { id: 'cplf-mod', username: 'cplf-mod', name: 'Equipo CPLF', avatarUrl: '' };
-
-  return [
-    {
-      id: 'thread-homelab-stack',
-      title: '¿Qué hardware y software usan en su homelab o trabajo?',
-      body: 'Comparte tu stack (Ubiquiti, Cisco, MikroTik, Nginx, Apache, Linux, Windows Server...) para ver qué tecnologías vigilar más de cerca cuando salen parches críticos.',
-      category: 'homelab',
-      tags: ['Ubiquiti', 'Linux', 'Docker'],
-      author: mod,
-      createdAt: earlier,
-      upvotes: [],
-      replies: [
-        {
-          id: 'reply-seed-1',
-          author: mod,
-          text: 'Tip: agrega tu stack en Perfil → Mi Stack y la campanita te avisará directo cuando haya CVEs o alertas que te afecten.',
-          createdAt: now,
-        },
-      ],
-    },
-    {
-      id: 'thread-weekly-patches',
-      title: 'Hilo semanal de parches críticos y mitigaciones',
-      body: 'Si ya parcheaste Ubiquiti UniFi, Citrix NetScaler o Apache Syncope esta semana, deja notas rápidas sobre si te rompió algo o algún workaround útil pa los frenes.',
-      category: 'alertas',
-      tags: ['Ubiquiti', 'Citrix', 'Apache'],
-      author: mod,
-      createdAt: dayAgo,
-      upvotes: [],
-      replies: [],
-    },
-  ];
-}
-
+// ---------- Feeds & Dashboard ----------
 export async function apiGetDashboard({ refresh = false } = {}) {
   if (isStaticHost()) {
     const res = await fetch(`./data/dashboard.json${refresh ? `?t=${Date.now()}` : ''}`);
@@ -85,7 +57,6 @@ export async function apiGetCve(rawId, kevRecent = []) {
     return json;
   }
 
-  // Direct browser lookup on GitHub Pages (NVD + FIRST EPSS + snapshot KEV)
   const [epssRes, nvdRes] = await Promise.allSettled([
     fetch(`https://api.first.org/data/v1/epss?cve=${encodeURIComponent(cveId)}`).then((r) => r.json()),
     fetch(`https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=${encodeURIComponent(cveId)}`).then((r) => r.json()),
@@ -154,242 +125,314 @@ export async function apiGetCve(rawId, kevRecent = []) {
   };
 }
 
-export async function apiGetSession() {
-  if (isStaticHost()) {
-    return { user: readLocal(STATIC_USER_KEY, null), oauthConfigured: false };
+// ---------- Real GitHub OAuth 2.0 (PKCE via Supabase Auth) ----------
+async function fetchOrCreateProfile(authUser) {
+  if (!supabase || !authUser) return null;
+
+  const { data: existing, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', authUser.id)
+    .maybeSingle();
+
+  if (error) {
+    console.warn('Profile read error:', error.message);
+    return null;
   }
-  const res = await fetch('/api/auth/me');
-  if (!res.ok) return { user: null, oauthConfigured: false };
-  return res.json();
+  if (existing) return mapProfileRow(existing);
+
+  const meta = authUser.user_metadata || {};
+  const ghLogin = String(meta.user_name || meta.preferred_username || 'user').trim();
+  const ghName = String(meta.full_name || meta.name || ghLogin || 'Usuario CPLF').trim().slice(0, 60);
+  const ghAvatar = String(meta.avatar_url || '');
+  const cleanBase = ghLogin.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 22) || `cplf_${authUser.id.slice(0, 6)}`;
+  const fallbackUsername = `${cleanBase.slice(0, 17)}_${authUser.id.slice(0, 4)}`;
+
+  let insertRes = await supabase
+    .from('profiles')
+    .insert({
+      id: authUser.id,
+      github_login: ghLogin,
+      github_name: ghName,
+      github_avatar_url: ghAvatar,
+      username: cleanBase,
+      name: ghName,
+      avatar_url: ghAvatar,
+    })
+    .select('*')
+    .single();
+
+  if (insertRes.error && insertRes.error.code === '23505') {
+    insertRes = await supabase
+      .from('profiles')
+      .insert({
+        id: authUser.id,
+        github_login: ghLogin,
+        github_name: ghName,
+        github_avatar_url: ghAvatar,
+        username: fallbackUsername,
+        name: ghName,
+        avatar_url: ghAvatar,
+      })
+      .select('*')
+      .single();
+  }
+
+  if (insertRes.error) {
+    console.warn('Profile insert error:', insertRes.error.message);
+    return null;
+  }
+  return mapProfileRow(insertRes.data);
 }
 
-export async function apiSignInGitHubHandle(rawHandle) {
-  const handle = String(rawHandle || '').trim().replace(/^@/, '');
-  if (!isStaticHost()) {
-    const res = await fetch('/api/auth/github-handle', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ handle }),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
-    return json.user;
+export async function apiGetSession() {
+  if (!supabase) return { user: null, oauthConfigured: false };
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data?.user) return { user: null, oauthConfigured: isSupabaseConfigured };
+  const profile = await fetchOrCreateProfile(data.user);
+  return { user: profile, oauthConfigured: isSupabaseConfigured };
+}
+
+export function apiOnAuthStateChange(onChange) {
+  if (!supabase) return () => {};
+  const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+    if (event === 'SIGNED_OUT' || !session?.user) {
+      onChange(null, event);
+      return;
+    }
+    const profile = await fetchOrCreateProfile(session.user);
+    onChange(profile, event);
+  });
+  return () => data.subscription.unsubscribe();
+}
+
+export async function apiSignInWithGitHub() {
+  if (!supabase) {
+    throw new Error('Supabase Auth no está configurado.');
   }
-
-  if (!/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(handle)) {
-    throw new Error('Usuario de GitHub inválido.');
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'github',
+    options: { redirectTo },
+  });
+  if (error) {
+    throw new Error(error.message);
   }
-
-  let profile = {
-    login: handle,
-    name: handle,
-    avatar_url: `https://github.com/${encodeURIComponent(handle)}.png`,
-    bio: '',
-  };
-
-  try {
-    const res = await fetch(`https://api.github.com/users/${encodeURIComponent(handle)}`);
-    if (res.status === 404) throw new Error(`No encontramos el usuario de GitHub "@${handle}".`);
-    if (res.ok) profile = await res.json();
-  } catch (err) {
-    if (String(err.message).includes('No encontramos')) throw err;
-  }
-
-  const prev = readLocal(STATIC_USER_KEY, null);
-  const user =
-    prev && prev.githubLogin?.toLowerCase() === String(profile.login).toLowerCase()
-      ? {
-          ...prev,
-          githubLogin: profile.login,
-          githubName: profile.name || profile.login,
-          githubAvatarUrl: profile.avatar_url || prev.githubAvatarUrl,
-        }
-      : {
-          id: `gh_${profile.id || handle}`,
-          githubLogin: profile.login,
-          githubName: profile.name || profile.login,
-          githubAvatarUrl: profile.avatar_url || '',
-          username: profile.login,
-          name: profile.name || profile.login,
-          avatarUrl: profile.avatar_url || '',
-          bio: profile.bio || '',
-          interests: [],
-          readAlertIds: [],
-          createdAt: new Date().toISOString(),
-        };
-  writeLocal(STATIC_USER_KEY, user);
-  return user;
 }
 
 export async function apiUpdateProfile(patch) {
-  if (!isStaticHost()) {
-    const res = await fetch('/api/profile', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
-    return json.user;
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const { data: authData } = await supabase.auth.getUser();
+  const userId = authData?.user?.id;
+  if (!userId) throw new Error('Inicia sesión con GitHub primero.');
+
+  const dbPatch = { updated_at: new Date().toISOString() };
+  if (typeof patch.name === 'string') {
+    const clean = patch.name.trim().slice(0, 60);
+    if (!clean) throw new Error('El nombre no puede estar vacío.');
+    dbPatch.name = clean;
+  }
+  if (typeof patch.username === 'string') {
+    const clean = patch.username.trim().replace(/^@/, '');
+    if (!/^[a-zA-Z0-9_-]{2,28}$/.test(clean)) {
+      throw new Error('El usuario debe tener 2–28 caracteres (letras, números, _ o -).');
+    }
+    dbPatch.username = clean;
+  }
+  if (patch.avatarUrl !== undefined) {
+    const raw = String(patch.avatarUrl || '');
+    if (
+      raw !== '' &&
+      !/^https?:\/\//i.test(raw) &&
+      !/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,/i.test(raw)
+    ) {
+      throw new Error('La foto debe ser una URL válida (https://) o PNG/JPG/WebP.');
+    }
+    if (raw.length > 360_000) {
+      throw new Error('La imagen es demasiado grande (máximo 350 KB).');
+    }
+    dbPatch.avatar_url = raw;
+  }
+  if (typeof patch.bio === 'string') {
+    dbPatch.bio = patch.bio.trim().slice(0, 220);
+  }
+  if (Array.isArray(patch.interests)) {
+    dbPatch.interests = [...new Set(patch.interests.map((x) => String(x || '').trim().slice(0, 32)).filter(Boolean))].slice(0, 30);
+  }
+  if (Array.isArray(patch.readAlertIds)) {
+    dbPatch.read_alert_ids = [...new Set(patch.readAlertIds.map((x) => String(x).slice(0, 80)))].slice(-250);
   }
 
-  const current = readLocal(STATIC_USER_KEY, null);
-  if (!current) throw new Error('Inicia sesión primero.');
-  const updated = { ...current, ...patch };
-  writeLocal(STATIC_USER_KEY, updated);
-  return updated;
+  const { data, error } = await supabase
+    .from('profiles')
+    .update(dbPatch)
+    .eq('id', userId)
+    .select('*')
+    .single();
+
+  if (error) {
+    if (error.code === '23505') throw new Error('Ese nombre de usuario ya está en uso.');
+    throw new Error(error.message);
+  }
+  return mapProfileRow(data);
 }
 
 export async function apiLogout() {
-  if (isStaticHost()) {
-    localStorage.removeItem(STATIC_USER_KEY);
-    return;
-  }
-  await fetch('/api/auth/logout', { method: 'POST' });
+  if (!supabase) return;
+  await supabase.auth.signOut();
 }
 
+// ---------- Shared Postgres Comments ----------
 export async function apiGetComments(articleId) {
-  if (isStaticHost()) {
-    const map = readLocal(STATIC_COMMENTS_KEY, {});
-    return map[articleId] || [];
-  }
-  const res = await fetch(`/api/comments/${encodeURIComponent(articleId)}`);
-  if (!res.ok) return [];
-  const json = await res.json();
-  return Array.isArray(json.comments) ? json.comments : [];
+  if (!supabase || !articleId) return [];
+  const { data, error } = await supabase
+    .from('article_comments')
+    .select('id, body, created_at, user_id, profiles(id, username, name, avatar_url)')
+    .eq('article_id', articleId)
+    .order('created_at', { ascending: true });
+
+  if (error) return [];
+  return (data || []).map((row) => ({
+    id: row.id,
+    text: row.body,
+    createdAt: row.created_at,
+    author: mapPublicAuthor(row.profiles, row.user_id),
+  }));
 }
 
-export async function apiPostComment(articleId, text, currentUser) {
-  if (!isStaticHost()) {
-    const res = await fetch(`/api/comments/${encodeURIComponent(articleId)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
-    return json.comment;
-  }
-  const map = readLocal(STATIC_COMMENTS_KEY, {});
-  const entry = {
-    id: `c_${Date.now()}`,
-    text: String(text || '').trim().slice(0, 1200),
-    createdAt: new Date().toISOString(),
-    author: {
-      id: currentUser.id,
-      username: currentUser.username,
-      name: currentUser.name,
-      avatarUrl: currentUser.avatarUrl || '',
-    },
+export async function apiPostComment(articleId, text) {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const { data: authData } = await supabase.auth.getUser();
+  const userId = authData?.user?.id;
+  if (!userId) throw new Error('Inicia sesión con GitHub para comentar.');
+
+  const { data, error } = await supabase
+    .from('article_comments')
+    .insert({
+      article_id: articleId,
+      user_id: userId,
+      body: String(text || '').trim().slice(0, 1200),
+    })
+    .select('id, body, created_at, user_id, profiles(id, username, name, avatar_url)')
+    .single();
+
+  if (error) throw new Error(error.message);
+  return {
+    id: data.id,
+    text: data.body,
+    createdAt: data.created_at,
+    author: mapPublicAuthor(data.profiles, data.user_id),
   };
-  if (!map[articleId]) map[articleId] = [];
-  map[articleId].push(entry);
-  writeLocal(STATIC_COMMENTS_KEY, map);
-  return entry;
 }
 
-export async function apiDeleteComment(articleId, commentId) {
-  if (!isStaticHost()) {
-    const res = await fetch(
-      `/api/comments/${encodeURIComponent(articleId)}/${encodeURIComponent(commentId)}`,
-      { method: 'DELETE' }
-    );
-    return res.ok;
-  }
-  const map = readLocal(STATIC_COMMENTS_KEY, {});
-  map[articleId] = (map[articleId] || []).filter((c) => c.id !== commentId);
-  writeLocal(STATIC_COMMENTS_KEY, map);
-  return true;
+export async function apiDeleteComment(_articleId, commentId) {
+  if (!supabase) return false;
+  const { error } = await supabase.from('article_comments').delete().eq('id', commentId);
+  return !error;
 }
+
+// ---------- Shared Postgres Community Forum ----------
+function mapThreadRow(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    category: row.category,
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    author: mapPublicAuthor(row.profiles, row.author_id),
+    createdAt: row.created_at,
+    upvotes: (row.forum_upvotes || []).map((u) => u.user_id),
+    replies: [...(row.forum_replies || [])]
+      .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+      .map((r) => ({
+        id: r.id,
+        text: r.body,
+        createdAt: r.created_at,
+        author: mapPublicAuthor(r.profiles, r.user_id),
+      })),
+  };
+}
+
+const THREAD_SELECT =
+  'id, title, body, category, tags, author_id, created_at, profiles(id, username, name, avatar_url), forum_upvotes(user_id), forum_replies(id, body, created_at, user_id, profiles(id, username, name, avatar_url))';
 
 export async function apiGetForum() {
-  if (isStaticHost()) {
-    return readLocal(STATIC_FORUM_KEY, defaultForumThreads());
-  }
-  const res = await fetch('/api/forum');
-  if (!res.ok) return [];
-  const json = await res.json();
-  return Array.isArray(json.threads) ? json.threads : [];
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from('forum_threads')
+    .select(THREAD_SELECT)
+    .order('created_at', { ascending: false });
+  if (error) return [];
+  return (data || []).map(mapThreadRow);
 }
 
-export async function apiCreateThread({ title, body, category, tags }, currentUser) {
-  if (!isStaticHost()) {
-    const res = await fetch('/api/forum', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, body, category, tags }),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
-    return json.thread;
-  }
-  const list = readLocal(STATIC_FORUM_KEY, defaultForumThreads());
-  const thread = {
-    id: `th_${Date.now()}`,
-    title: String(title || '').trim(),
-    body: String(body || '').trim(),
-    category: category || 'general',
-    tags: tags || [],
-    author: {
-      id: currentUser.id,
-      username: currentUser.username,
-      name: currentUser.name,
-      avatarUrl: currentUser.avatarUrl || '',
-    },
-    createdAt: new Date().toISOString(),
-    upvotes: [currentUser.id],
-    replies: [],
-  };
-  list.unshift(thread);
-  writeLocal(STATIC_FORUM_KEY, list);
-  return thread;
+export async function apiCreateThread({ title, body, category, tags }) {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const { data: authData } = await supabase.auth.getUser();
+  const userId = authData?.user?.id;
+  if (!userId) throw new Error('Inicia sesión con GitHub para crear un tema.');
+
+  const { data: inserted, error } = await supabase
+    .from('forum_threads')
+    .insert({
+      title: String(title || '').trim().slice(0, 120),
+      body: String(body || '').trim().slice(0, 3000),
+      category: category || 'general',
+      tags: Array.isArray(tags) ? tags.slice(0, 5) : [],
+      author_id: userId,
+    })
+    .select(THREAD_SELECT)
+    .single();
+
+  if (error) throw new Error(error.message);
+  return mapThreadRow(inserted);
 }
 
-export async function apiReplyThread(threadId, text, currentUser) {
-  if (!isStaticHost()) {
-    const res = await fetch(`/api/forum/${encodeURIComponent(threadId)}/reply`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
-    return json.thread;
-  }
-  const list = readLocal(STATIC_FORUM_KEY, defaultForumThreads());
-  const idx = list.findIndex((th) => th.id === threadId);
-  if (idx === -1) throw new Error('Tema no encontrado.');
-  list[idx].replies.push({
-    id: `rp_${Date.now()}`,
-    text: String(text || '').trim(),
-    createdAt: new Date().toISOString(),
-    author: {
-      id: currentUser.id,
-      username: currentUser.username,
-      name: currentUser.name,
-      avatarUrl: currentUser.avatarUrl || '',
-    },
+export async function apiReplyThread(threadId, text) {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const { data: authData } = await supabase.auth.getUser();
+  const userId = authData?.user?.id;
+  if (!userId) throw new Error('Inicia sesión con GitHub para responder.');
+
+  const { error: repErr } = await supabase.from('forum_replies').insert({
+    thread_id: threadId,
+    user_id: userId,
+    body: String(text || '').trim().slice(0, 1500),
   });
-  writeLocal(STATIC_FORUM_KEY, list);
-  return list[idx];
+  if (repErr) throw new Error(repErr.message);
+
+  const { data: refreshed, error } = await supabase
+    .from('forum_threads')
+    .select(THREAD_SELECT)
+    .eq('id', threadId)
+    .single();
+  if (error) throw new Error(error.message);
+  return mapThreadRow(refreshed);
 }
 
 export async function apiUpvoteThread(threadId, currentUser) {
-  if (!isStaticHost()) {
-    const res = await fetch(`/api/forum/${encodeURIComponent(threadId)}/upvote`, {
-      method: 'POST',
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json.upvotes;
+  if (!supabase || !currentUser?.id) return null;
+  const userId = currentUser.id;
+  const { data: existing } = await supabase
+    .from('forum_upvotes')
+    .select('thread_id')
+    .eq('thread_id', threadId)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (existing) {
+    await supabase
+      .from('forum_upvotes')
+      .delete()
+      .eq('thread_id', threadId)
+      .eq('user_id', userId);
+  } else {
+    await supabase.from('forum_upvotes').insert({ thread_id: threadId, user_id: userId });
   }
-  const list = readLocal(STATIC_FORUM_KEY, defaultForumThreads());
-  const th = list.find((item) => item.id === threadId);
-  if (!th) return null;
-  const uid = currentUser.id;
-  th.upvotes = th.upvotes?.includes(uid)
-    ? th.upvotes.filter((id) => id !== uid)
-    : [...(th.upvotes || []), uid];
-  writeLocal(STATIC_FORUM_KEY, list);
-  return th.upvotes;
+
+  const { data: all } = await supabase
+    .from('forum_upvotes')
+    .select('user_id')
+    .eq('thread_id', threadId);
+  return (all || []).map((r) => r.user_id);
 }

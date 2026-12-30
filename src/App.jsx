@@ -16,7 +16,7 @@ import { AuthModal } from './components/AuthModal.jsx';
 import { ProfileModal } from './components/ProfileModal.jsx';
 import { Footer } from './components/Footer.jsx';
 import { computePersonalAlerts } from './utils/stackMatch.js';
-import { apiGetDashboard, apiGetSession, apiUpdateProfile } from './utils/api.js';
+import { apiGetDashboard, apiGetSession, apiOnAuthStateChange, apiUpdateProfile } from './utils/api.js';
 
 const BOOKMARKS_KEY = 'cplf_bookmarks_v1';
 const THEME_KEY = 'cplf_theme_v1';
@@ -93,8 +93,18 @@ export default function App() {
   useEffect(() => {
     loadSession();
     loadDashboard();
+    const unsub = apiOnAuthStateChange((profile, event) => {
+      setUser(profile || null);
+      if (event === 'SIGNED_IN' && profile && (!profile.interests || profile.interests.length === 0)) {
+        setProfileTab('stack');
+        setProfileOpen(true);
+      }
+    });
     const timer = window.setInterval(() => loadDashboard(), 5 * 60 * 1000);
-    return () => window.clearInterval(timer);
+    return () => {
+      unsub();
+      window.clearInterval(timer);
+    };
   }, [loadDashboard, loadSession]);
 
   const personalAlerts = useMemo(
@@ -295,20 +305,7 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {authOpen && (
-          <AuthModal
-            t={t}
-            oauthConfigured={oauthConfigured}
-            onAuthenticated={(u) => {
-              setUser(u);
-              if (!u.interests?.length) {
-                setProfileTab('stack');
-                setProfileOpen(true);
-              }
-            }}
-            onClose={() => setAuthOpen(false)}
-          />
-        )}
+        {authOpen && <AuthModal t={t} onClose={() => setAuthOpen(false)} />}
       </AnimatePresence>
 
       <AnimatePresence>

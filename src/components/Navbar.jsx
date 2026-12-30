@@ -59,15 +59,6 @@ export function Navbar({
         <a href="#comunidad" className="landing-nav-link" onClick={(e) => handle(e, 'comunidad')}>
           {t.nav.forum}
         </a>
-        <button
-          type="button"
-          className="landing-nav-locale"
-          onClick={onToggleLang}
-          aria-label="Toggle language"
-        >
-          <span aria-hidden="true">{t.nav.flag}</span>
-          <span>{t.nav.locale}</span>
-        </button>
       </nav>
 
       <div className="landing-nav-right">
@@ -161,6 +152,14 @@ export function Navbar({
           title={theme === 'dark' ? t.actions.themeDark : t.actions.themeLight}
         >
           {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+        </button>
+        <button
+          type="button"
+          className="landing-nav-locale"
+          onClick={onToggleLang}
+          aria-label="Toggle language"
+        >
+          <span>{t.nav.locale}</span>
         </button>
         <button
           type="button"

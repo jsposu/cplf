@@ -36,12 +36,12 @@ import {
 
 const BOOKMARKS_KEY = 'cplf_bookmarks_v1';
 const THEME_KEY = 'cplf_theme_v1';
-const LANG_KEY = 'cplf_lang_v1';
+const LANG_KEY = 'cplf_lang_v2';
 const BROWSER_NOTIF_KEY = 'cplf_browser_notif_v1';
 const SOUND_NOTIF_KEY = 'cplf_sound_notif_v1';
 
 export default function App() {
-  const [lang, setLang] = useState(() => localStorage.getItem(LANG_KEY) || 'es');
+  const [lang, setLang] = useState(() => localStorage.getItem(LANG_KEY) || 'en');
   const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || 'dark');
   const [bookmarks, setBookmarks] = useState(() => {
     try {
@@ -93,7 +93,7 @@ export default function App() {
   browserNotifsRef.current = browserNotifsEnabled;
   soundRef.current = soundEnabled;
 
-  const t = STRINGS[lang] || STRINGS.es;
+  const t = STRINGS[lang] || STRINGS.en;
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);

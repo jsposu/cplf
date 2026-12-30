@@ -67,22 +67,33 @@ img {
   font-family: var(--font-mono);
 }
 
-/* ---------- Blink Obsidian Canvas + Electric Cobalt Top Beam ---------- */
+/* ---------- Blink Obsidian Canvas + Scroll-Fading Top Cobalt Beam ---------- */
 .ambient {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse 68% 42% at 50% -10%, rgba(65, 120, 255, 0.24), transparent 62%),
-    linear-gradient(180deg, #040508 0%, #05070c 52%, #040508 100%);
+  background: var(--bg);
 }
 
-:root[data-theme='light'] .ambient {
-  background:
-    radial-gradient(ellipse 72% 44% at 50% -12%, rgba(37, 99, 235, 0.12), transparent 64%),
-    linear-gradient(180deg, #f6f8fc 0%, #edf1f8 60%, #f6f8fc 100%);
+.ambient-top-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease-out;
+  will-change: opacity;
+}
+
+.ambient-top-radial {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 68% 42% at 50% -10%, rgba(65, 120, 255, 0.24), transparent 62%);
+}
+
+:root[data-theme='light'] .ambient-top-radial {
+  background: radial-gradient(ellipse 72% 44% at 50% -12%, rgba(37, 99, 235, 0.12), transparent 64%);
 }
 
 .ambient-beam {
@@ -127,18 +138,6 @@ img {
   transform: translateX(-50%);
   opacity: 0.42;
   background: radial-gradient(circle, rgba(65, 120, 255, 0.58), rgba(32, 68, 175, 0.16) 55%, transparent 72%);
-}
-
-.ambient-blob.b-cobalt-low {
-  width: 54vw;
-  height: 42vw;
-  max-width: 760px;
-  max-height: 540px;
-  bottom: -22vw;
-  left: 50%;
-  transform: translateX(-50%);
-  opacity: 0.26;
-  background: radial-gradient(circle, rgba(65, 120, 255, 0.44), transparent 70%);
 }
 
 :root[data-theme='light'] .ambient-blob {

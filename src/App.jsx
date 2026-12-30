@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { STRINGS } from './i18n.js';
 import { AmbientCanvas } from './components/AmbientCanvas.jsx';
@@ -16,7 +16,16 @@ import { AuthModal } from './components/AuthModal.jsx';
 import { ProfileModal } from './components/ProfileModal.jsx';
 import { Footer } from './components/Footer.jsx';
 import { DashboardMode } from './components/DashboardMode.jsx';
+import { LiveToastStack } from './components/LiveToastStack.jsx';
 import { computePersonalAlerts } from './utils/stackMatch.js';
+import {
+  detectNewLiveItems,
+  getBrowserNotifPermission,
+  isBrowserNotifSupported,
+  playAlertChime,
+  requestBrowserNotifPermission,
+  sendBrowserNotification,
+} from './utils/notifications.js';
 import {
   apiGetDashboard,
   apiGetSession,
@@ -28,6 +37,8 @@ import {
 const BOOKMARKS_KEY = 'cplf_bookmarks_v1';
 const THEME_KEY = 'cplf_theme_v1';
 const LANG_KEY = 'cplf_lang_v1';
+const BROWSER_NOTIF_KEY = 'cplf_browser_notif_v1';
+const SOUND_NOTIF_KEY = 'cplf_sound_notif_v1';
 
 export default function App() {
   const [lang, setLang] = useState(() => localStorage.getItem(LANG_KEY) || 'es');
@@ -63,6 +74,25 @@ export default function App() {
     }
   });
 
+  const [toasts, setToasts] = useState([]);
+  const [browserNotifsEnabled, setBrowserNotifsEnabled] = useState(
+    () => localStorage.getItem(BROWSER_NOTIF_KEY) === '1'
+  );
+  const [notifPermission, setNotifPermission] = useState(() => getBrowserNotifPermission());
+  const [soundEnabled, setSoundEnabled] = useState(
+    () => localStorage.getItem(SOUND_NOTIF_KEY) === '1'
+  );
+
+  const dataRef = useRef(null);
+  const interestsRef = useRef([]);
+  const browserNotifsRef = useRef(browserNotifsEnabled);
+  const soundRef = useRef(soundEnabled);
+
+  dataRef.current = data;
+  interestsRef.current = user?.interests || [];
+  browserNotifsRef.current = browserNotifsEnabled;
+  soundRef.current = soundEnabled;
+
   const t = STRINGS[lang] || STRINGS.es;
 
   useEffect(() => {
@@ -79,6 +109,99 @@ export default function App() {
     localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarks));
   }, [bookmarks]);
 
+  useEffect(() => {
+    localStorage.setItem(BROWSER_NOTIF_KEY, browserNotifsEnabled ? '1' : '0');
+  }, [browserNotifsEnabled]);
+
+  useEffect(() => {
+    localStorage.setItem(SOUND_NOTIF_KEY, soundEnabled ? '1' : '0');
+  }, [soundEnabled]);
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const openToast = useCallback(
+    (toast) => {
+      dismissToast(toast.id);
+      if (toast.item) setSelectedArticle(toast.item);
+      else if (toast.cveId) setSelectedCve(toast.cveId);
+    },
+    [dismissToast]
+  );
+
+  const emitLiveAlerts = useCallback(
+    (alerts) => {
+      if (!alerts || !alerts.length) return;
+      setToasts((prev) => {
+        const seen = new Set(prev.map((x) => x.id));
+        const incoming = alerts.filter((a) => !seen.has(a.id));
+        if (!incoming.length) return prev;
+        return [...incoming, ...prev].slice(0, 4);
+      });
+
+      if (soundRef.current) playAlertChime();
+
+      if (browserNotifsRef.current && getBrowserNotifPermission() === 'granted') {
+        for (const alert of alerts.slice(0, 2)) {
+          sendBrowserNotification({
+            title: alert.title,
+            body: alert.body,
+            tag: alert.id,
+            onClick: () => openToast(alert),
+          });
+        }
+      }
+    },
+    [openToast]
+  );
+
+  const toggleBrowserNotifs = useCallback(async () => {
+    if (!isBrowserNotifSupported()) {
+      setNotifPermission('unsupported');
+      return;
+    }
+    if (browserNotifsEnabled) {
+      setBrowserNotifsEnabled(false);
+      return;
+    }
+    const perm = await requestBrowserNotifPermission();
+    setNotifPermission(perm);
+    if (perm === 'granted') {
+      setBrowserNotifsEnabled(true);
+    } else {
+      setBrowserNotifsEnabled(false);
+    }
+  }, [browserNotifsEnabled]);
+
+  const toggleSound = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      if (next) playAlertChime();
+      return next;
+    });
+  }, []);
+
+  const triggerTestNotification = useCallback(() => {
+    const sampleArticle = (dataRef.current?.news || []).find((n) => n.severity === 'critical')
+      || dataRef.current?.news?.[0]
+      || null;
+    emitLiveAlerts([
+      {
+        id: `test-${Date.now()}`,
+        kind: 'test',
+        severity: 'critical',
+        title: t.liveNotif.testTitle,
+        body: t.liveNotif.testBody,
+        hasSolution: true,
+        matchedInterests: ['Ubiquiti'],
+        item: sampleArticle,
+        cveId: sampleArticle?.cves?.[0] || null,
+        isTest: true,
+      },
+    ]);
+  }, [emitLiveAlerts, t.liveNotif.testBody, t.liveNotif.testTitle]);
+
   const loadSession = useCallback(async () => {
     try {
       const json = await apiGetSession();
@@ -94,15 +217,20 @@ export default function App() {
     else setLoading(true);
     setError(null);
     try {
+      const prev = dataRef.current;
       const json = await apiGetDashboard({ refresh });
       setData(json);
+      if (prev) {
+        const fresh = detectNewLiveItems(prev, json, interestsRef.current);
+        emitLiveAlerts(fresh);
+      }
     } catch (err) {
       setError(err.message || 'Fetch failed');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [emitLiveAlerts]);
 
   useEffect(() => {
     loadSession();
@@ -180,14 +308,21 @@ export default function App() {
   const handleLiveRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const next = await apiRefreshLiveTelemetry(data);
-      if (next) setData(next);
+      const prev = dataRef.current;
+      const next = await apiRefreshLiveTelemetry(prev);
+      if (next) {
+        setData(next);
+        if (prev) {
+          const fresh = detectNewLiveItems(prev, next, interestsRef.current);
+          emitLiveAlerts(fresh);
+        }
+      }
     } catch {
       // Keep current data on transient error
     } finally {
       setRefreshing(false);
     }
-  }, [data]);
+  }, [emitLiveAlerts]);
 
   const handleNavigate = useCallback((id) => {
     const el = document.getElementById(id);
@@ -206,6 +341,12 @@ export default function App() {
           user={user}
           refreshing={refreshing}
           onLiveRefresh={handleLiveRefresh}
+          browserNotifsEnabled={browserNotifsEnabled}
+          notifPermission={notifPermission}
+          soundEnabled={soundEnabled}
+          onToggleBrowserNotifs={toggleBrowserNotifs}
+          onToggleSound={toggleSound}
+          onTestNotification={triggerTestNotification}
           onSelectArticle={setSelectedArticle}
           onSelectCve={setSelectedCve}
           onExit={() => setModeWithUrl(false)}
@@ -219,6 +360,12 @@ export default function App() {
           user={user}
           personalAlerts={personalAlerts}
           unreadCount={unreadCount}
+          browserNotifsEnabled={browserNotifsEnabled}
+          notifPermission={notifPermission}
+          soundEnabled={soundEnabled}
+          onToggleBrowserNotifs={toggleBrowserNotifs}
+          onToggleSound={toggleSound}
+          onTestNotification={triggerTestNotification}
           onOpenAuth={() => setAuthOpen(true)}
           onOpenProfile={() => {
             setProfileTab('profile');
@@ -375,6 +522,13 @@ export default function App() {
           />
         )}
       </AnimatePresence>
+
+      <LiveToastStack
+        toasts={toasts}
+        t={t}
+        onOpen={openToast}
+        onDismiss={dismissToast}
+      />
     </>
   );
 }

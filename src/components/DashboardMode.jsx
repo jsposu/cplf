@@ -115,6 +115,12 @@ export function DashboardMode({
   user,
   refreshing,
   onLiveRefresh,
+  browserNotifsEnabled = false,
+  notifPermission = 'default',
+  soundEnabled = false,
+  onToggleBrowserNotifs,
+  onToggleSound,
+  onTestNotification,
   onSelectArticle,
   onSelectCve,
   onExit,
@@ -699,6 +705,44 @@ export function DashboardMode({
                 onChange={(e) => setPrefs((p) => ({ ...p, showTicker: e.target.checked }))}
               />
             </label>
+
+            <div>
+              <div className="search-group-label" style={{ marginBottom: 6 }}>{t.liveNotif.title}</div>
+              <div className="notif-controls">
+                <label className="notif-ctrl-row">
+                  <span>{t.liveNotif.browserToggle}</span>
+                  <input
+                    type="checkbox"
+                    checked={browserNotifsEnabled && notifPermission === 'granted'}
+                    disabled={notifPermission === 'unsupported'}
+                    onChange={onToggleBrowserNotifs}
+                  />
+                </label>
+                {notifPermission === 'denied' && (
+                  <span className="notif-ctrl-hint">{t.liveNotif.deniedHint}</span>
+                )}
+                {notifPermission === 'unsupported' && (
+                  <span className="notif-ctrl-hint">{t.liveNotif.unsupportedHint}</span>
+                )}
+                <label className="notif-ctrl-row">
+                  <span>{t.liveNotif.soundToggle}</span>
+                  <input
+                    type="checkbox"
+                    checked={soundEnabled}
+                    onChange={onToggleSound}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn-pill primary"
+                  style={{ width: '100%', padding: '8px 12px', fontSize: 12.5, marginTop: 2 }}
+                  onClick={onTestNotification}
+                >
+                  <BellRing size={13} />
+                  {t.liveNotif.testBtn}
+                </button>
+              </div>
+            </div>
 
             <div>
               <div className="search-group-label" style={{ marginBottom: 6 }}>{t.dash.widgetsLabel}</div>

@@ -37,15 +37,15 @@ function densityFill(key, theme) {
   const dark = theme !== 'light';
   switch (key) {
     case 'critical':
-      return '#ff2e55';
+      return '#ff3b52';
     case 'high':
-      return '#ea580c';
+      return '#f97316';
     case 'medium':
-      return '#d97706';
+      return '#f59e0b';
     case 'low':
-      return '#0e7490';
+      return '#2f65e8';
     default:
-      return dark ? '#232938' : '#dde3ee';
+      return dark ? '#192030' : '#dde3ee';
   }
 }
 
@@ -239,9 +239,9 @@ export function AttackGlobe({
     { key: 'critical', label: t.globe.levels.critical },
   ];
 
-  const oceanStart = theme === 'light' ? '#eef3fb' : '#1b263b';
-  const oceanMid = theme === 'light' ? '#cfdced' : '#101829';
-  const oceanEnd = theme === 'light' ? '#b5c8e2' : '#090e19';
+  const oceanStart = theme === 'light' ? '#eef3fb' : '#121c33';
+  const oceanMid = theme === 'light' ? '#cfdced' : '#0a101e';
+  const oceanEnd = theme === 'light' ? '#b5c8e2' : '#05080f';
 
   return (
     <div className="globe-wrap">
@@ -291,9 +291,9 @@ export function AttackGlobe({
               <stop offset="100%" stopColor={oceanEnd} />
             </radialGradient>
             <radialGradient id="cplfAtmoGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="82%" stopColor="rgba(40, 209, 209, 0)" />
-              <stop offset="94%" stopColor="rgba(40, 209, 209, 0.22)" />
-              <stop offset="100%" stopColor="rgba(40, 209, 209, 0)" />
+              <stop offset="82%" stopColor="rgba(65, 120, 255, 0)" />
+              <stop offset="94%" stopColor="rgba(65, 120, 255, 0.28)" />
+              <stop offset="100%" stopColor="rgba(65, 120, 255, 0)" />
             </radialGradient>
             <radialGradient id="cplfSpotHot" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="rgba(255, 46, 85, 0.85)" />
@@ -314,7 +314,7 @@ export function AttackGlobe({
             cy={CENTER[1]}
             r={scale}
             fill="url(#cplfOceanGrad)"
-            stroke={theme === 'light' ? 'rgba(14,116,144,0.28)' : 'rgba(40,209,209,0.28)'}
+            stroke={theme === 'light' ? 'rgba(37,99,235,0.28)' : 'rgba(65,120,255,0.35)'}
             strokeWidth="1.2"
           />
 
@@ -349,10 +349,10 @@ export function AttackGlobe({
                     isSelected
                       ? '#ffffff'
                       : isHovered
-                        ? '#4fe2e2'
+                        ? '#74a0ff'
                         : theme === 'light'
                           ? 'rgba(255,255,255,0.72)'
-                          : 'rgba(10,14,24,0.7)'
+                          : 'rgba(6,8,14,0.75)'
                   }
                   strokeWidth={isSelected ? 1.7 : isHovered ? 1.3 : 0.55}
                   style={{ cursor: c ? 'pointer' : 'grab', transition: 'fill 260ms ease' }}

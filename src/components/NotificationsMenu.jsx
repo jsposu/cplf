@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Bell, CheckCircle2, Settings2 } from 'lucide-react';
+import { Bell, BellRing, CheckCircle2, Settings2 } from 'lucide-react';
 import { formatShortDate } from '../utils/format.js';
 
 export function NotificationsMenu({
@@ -7,6 +7,12 @@ export function NotificationsMenu({
   lang,
   alerts = [],
   readIds = [],
+  browserNotifsEnabled = false,
+  notifPermission = 'default',
+  soundEnabled = false,
+  onToggleBrowserNotifs,
+  onToggleSound,
+  onTestNotification,
   onOpenAlert,
   onMarkAllRead,
   onEditStack,
@@ -50,6 +56,41 @@ export function NotificationsMenu({
             {t.notifs.editStack}
           </button>
         </div>
+      </div>
+
+      <div className="notif-controls">
+        <label className="notif-ctrl-row">
+          <span>{t.liveNotif.browserToggle}</span>
+          <input
+            type="checkbox"
+            checked={browserNotifsEnabled && notifPermission === 'granted'}
+            disabled={notifPermission === 'unsupported'}
+            onChange={onToggleBrowserNotifs}
+          />
+        </label>
+        {notifPermission === 'denied' && (
+          <span className="notif-ctrl-hint">{t.liveNotif.deniedHint}</span>
+        )}
+        {notifPermission === 'unsupported' && (
+          <span className="notif-ctrl-hint">{t.liveNotif.unsupportedHint}</span>
+        )}
+        <label className="notif-ctrl-row">
+          <span>{t.liveNotif.soundToggle}</span>
+          <input
+            type="checkbox"
+            checked={soundEnabled}
+            onChange={onToggleSound}
+          />
+        </label>
+        <button
+          type="button"
+          className="btn-pill"
+          style={{ width: '100%', padding: '6px 12px', fontSize: 11.5 }}
+          onClick={onTestNotification}
+        >
+          <BellRing size={12} />
+          {t.liveNotif.testBtn}
+        </button>
       </div>
 
       {alerts.length === 0 ? (

@@ -11,6 +11,12 @@ export function Navbar({
   user,
   personalAlerts = [],
   unreadCount = 0,
+  browserNotifsEnabled = false,
+  notifPermission = 'default',
+  soundEnabled = false,
+  onToggleBrowserNotifs,
+  onToggleSound,
+  onTestNotification,
   onOpenAuth,
   onOpenProfile,
   onOpenStack,
@@ -110,6 +116,12 @@ export function Navbar({
                   lang={lang}
                   alerts={personalAlerts}
                   readIds={user.readAlertIds || []}
+                  browserNotifsEnabled={browserNotifsEnabled}
+                  notifPermission={notifPermission}
+                  soundEnabled={soundEnabled}
+                  onToggleBrowserNotifs={onToggleBrowserNotifs}
+                  onToggleSound={onToggleSound}
+                  onTestNotification={onTestNotification}
                   onOpenAlert={(alert) => {
                     setNotifOpen(false);
                     onOpenAlert(alert);

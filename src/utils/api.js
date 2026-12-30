@@ -36,9 +36,38 @@ function mapPublicAuthor(profile, fallbackId = '') {
 }
 
 // ---------- Feeds & Dashboard ----------
+function getLiveFeedsUrl() {
+  const base = (import.meta.env.VITE_SUPABASE_URL || '').trim().replace(/\/$/, '');
+  return base ? `${base}/functions/v1/cplf-feeds` : '';
+}
+
+async function fetchLiveEdgeDashboard({ refresh = false, timeoutMs = 12000 } = {}) {
+  const baseUrl = getLiveFeedsUrl();
+  if (!baseUrl) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const sep = refresh ? `?refresh=1&t=${Date.now()}` : '';
+    const res = await fetch(`${baseUrl}${sep}`, {
+      cache: 'no-store',
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (!Array.isArray(json?.news) || json.news.length === 0) return null;
+    return json;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function apiGetDashboard({ refresh = false } = {}) {
   if (isStaticHost()) {
-    const res = await fetch(`./data/dashboard.json${refresh ? `?t=${Date.now()}` : ''}`);
+    const live = await fetchLiveEdgeDashboard({ refresh });
+    if (live) return live;
+    const res = await fetch(`./data/dashboard.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   }
@@ -53,9 +82,13 @@ export async function apiRefreshLiveTelemetry(currentData) {
     return apiGetDashboard({ refresh: true });
   }
 
-  // On GitHub Pages, refresh both the snapshot and CORS-friendly live JSON endpoints
+  // On GitHub Pages, hit the real-time Supabase Edge Function first
+  const live = await fetchLiveEdgeDashboard({ refresh: true });
+  if (live) return live;
+
+  // Fallback: refresh both the snapshot and CORS-friendly live JSON endpoints
   const [snapRes, vulnRes, ransomRes, kevRes] = await Promise.allSettled([
-    fetch(`./data/dashboard.json?t=${Date.now()}`).then((r) => (r.ok ? r.json() : null)),
+    fetch(`./data/dashboard.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
     fetch('https://landing.ciac.lat/data/vulnerabilidades-resumen.json').then((r) =>
       r.ok ? r.json() : null
     ),

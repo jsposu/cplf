@@ -468,22 +468,134 @@ img {
 
 .osu-news-card:hover {
   background: var(--surface-hover);
-  border-color: var(--line-strong);
+  border-color: rgba(255, 255, 255, 0.12);
   transform: translateY(-2px);
 }
 
-/* Severity accent top bar + subtle tint */
-.osu-news-card.sev-critical {
-  border-top: 3px solid var(--danger);
+:root[data-theme='light'] .osu-news-card:hover {
+  border-color: rgba(15, 23, 42, 0.16);
 }
-.osu-news-card.sev-high {
-  border-top: 3px solid var(--high);
+
+/* ---------- Option 1 Linear Precision + Antigravity Cursor-Tracking Spotlight ---------- */
+.spotlight-card {
+  position: relative;
+  --sev-rgb: 255, 255, 255;
+  --sev-fg: #ffffff;
+  --mx: 50%;
+  --my: 50%;
 }
-.osu-news-card.sev-medium {
-  border-top: 3px solid var(--warn);
+
+.spotlight-card.sev-critical { --sev-rgb: 239, 68, 84; --sev-fg: #ff8a93; }
+.spotlight-card.sev-high { --sev-rgb: 249, 115, 22; --sev-fg: #ffb074; }
+.spotlight-card.sev-medium { --sev-rgb: 234, 179, 8; --sev-fg: #fde047; }
+.spotlight-card.sev-info { --sev-rgb: 65, 120, 255; --sev-fg: #8bb0ff; }
+
+:root[data-theme='light'] .spotlight-card.sev-critical { --sev-fg: #dc2626; }
+:root[data-theme='light'] .spotlight-card.sev-high { --sev-fg: #ea580c; }
+:root[data-theme='light'] .spotlight-card.sev-medium { --sev-fg: #b45309; }
+:root[data-theme='light'] .spotlight-card.sev-info { --sev-fg: #1d4ed8; }
+
+/* Soft ambient glow strictly inside card following cursor */
+.spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  background: radial-gradient(
+    340px circle at var(--mx) var(--my),
+    rgba(var(--sev-rgb), 0.22),
+    rgba(var(--sev-rgb), 0.06) 44%,
+    transparent 72%
+  );
 }
-.osu-news-card.sev-info {
-  border-top: 3px solid var(--accent);
+
+/* Crisp 1.5px illuminated border ring following cursor */
+.spotlight-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+  background: radial-gradient(
+    250px circle at var(--mx) var(--my),
+    rgba(var(--sev-rgb), 0.96),
+    rgba(var(--sev-rgb), 0.34) 40%,
+    transparent 72%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.spotlight-card:hover::before,
+.spotlight-card:focus-visible::before,
+.spotlight-card:hover::after,
+.spotlight-card:focus-visible::after {
+  opacity: 1;
+}
+
+.spotlight-card:hover {
+  box-shadow:
+    0 20px 50px -24px rgba(0, 0, 0, 0.85),
+    0 0 32px -14px rgba(var(--sev-rgb), 0.35);
+}
+
+/* Keep interactive card contents above ambient ::before layer */
+.spotlight-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Monochrome white at rest -> reveals severity color strictly on hover */
+.sev-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.88);
+  transition: color 0.22s ease;
+}
+
+:root[data-theme='light'] .sev-inline {
+  color: #1e293b;
+}
+
+.sev-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+  flex-shrink: 0;
+  transition: background-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+:root[data-theme='light'] .sev-dot {
+  background: #1e293b;
+}
+
+.spotlight-card:hover .sev-inline,
+.spotlight-card:focus-visible .sev-inline {
+  color: var(--sev-fg);
+}
+
+.spotlight-card:hover .sev-dot,
+.spotlight-card:focus-visible .sev-dot {
+  background: rgb(var(--sev-rgb));
+  box-shadow: 0 0 10px rgba(var(--sev-rgb), 0.9);
 }
 
 .osu-news-card.featured {
@@ -589,8 +701,31 @@ img {
   padding: 2px 8px;
   border-radius: 6px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  color: var(--text-soft);
+  transition: background-color 0.22s ease, border-color 0.22s ease, color 0.22s ease;
+}
+
+:root[data-theme='light'] .solution-pill {
+  background: rgba(15, 23, 42, 0.04);
+}
+
+.solution-pill svg {
+  color: var(--text-soft);
+  transition: color 0.22s ease;
+}
+
+.spotlight-card:hover .solution-pill,
+.spotlight-card:focus-visible .solution-pill {
   background: var(--ok-soft);
+  border-color: rgba(34, 197, 94, 0.32);
+  color: var(--ok);
+}
+
+.spotlight-card:hover .solution-pill svg,
+.spotlight-card:focus-visible .solution-pill svg {
   color: var(--ok);
 }
 
@@ -616,8 +751,14 @@ img {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
-  color: var(--accent-text);
+  color: var(--text-soft);
   cursor: pointer;
+  transition: color 0.22s ease;
+}
+
+.spotlight-card:hover .osu-news-cve,
+.spotlight-card:focus-visible .osu-news-cve {
+  color: var(--accent-text);
 }
 
 .osu-news-cve:hover {
@@ -1259,12 +1400,9 @@ img {
   transition: background-color 0.18s ease, transform 0.2s ease;
 }
 
-.vuln-card.sev-critical { border-top: 3px solid var(--danger); }
-.vuln-card.sev-high { border-top: 3px solid var(--high); }
-.vuln-card.sev-medium { border-top: 3px solid var(--warn); }
-
 .vuln-card:hover {
   background: var(--surface-hover);
+  border-color: rgba(255, 255, 255, 0.12);
   transform: translateY(-2px);
 }
 
@@ -1644,25 +1782,6 @@ img {
   object-fit: cover;
 }
 
-.sev-pill-float {
-  position: absolute;
-  top: 10px;
-  left: 12px;
-  padding: 3px 9px;
-  border-radius: var(--radius-pill);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #fff;
-  background: rgba(10, 14, 28, 0.8);
-  backdrop-filter: blur(8px);
-}
-
-.sev-pill-float.critical { background: rgba(214, 40, 71, 0.92); }
-.sev-pill-float.high { background: rgba(234, 88, 12, 0.92); }
-.sev-pill-float.medium { background: rgba(180, 119, 0, 0.92); }
-
 .osu-news-card.stack-hit {
   box-shadow: 0 0 0 1px rgba(53, 212, 154, 0.42), var(--shadow-card);
 }
@@ -1983,17 +2102,16 @@ img {
   border-radius: 9px;
   background: var(--surface-2);
   border: 1px solid var(--line);
-  border-left: 3px solid var(--accent);
   display: flex;
   flex-direction: column;
   gap: 4px;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.dash-news-row.sev-critical { border-left-color: var(--danger); }
-.dash-news-row.sev-high { border-left-color: var(--high); }
-.dash-news-row.sev-medium { border-left-color: var(--warn); }
-.dash-news-row:hover { background: var(--surface-3); border-color: var(--line-strong); }
+.dash-news-row:hover {
+  background: var(--surface-3);
+  border-color: rgba(255, 255, 255, 0.12);
+}
 
 .dash-row-top {
   display: flex;

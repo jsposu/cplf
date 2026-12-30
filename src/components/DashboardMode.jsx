@@ -17,6 +17,7 @@ import { TuxLogo } from './TuxLogo.jsx';
 import { AttackGlobe } from './AttackGlobe.jsx';
 import { formatNumber, formatShortDate } from '../utils/format.js';
 import { matchItemToInterests } from '../utils/stackMatch.js';
+import { handleSpotlightMove } from '../utils/spotlight.js';
 
 const PREFS_KEY = 'cplf_dash_prefs_v1';
 
@@ -355,11 +356,15 @@ export function DashboardMode({
                 <button
                   key={item.id}
                   type="button"
-                  className={`dash-news-row sev-${sev}`}
+                  className={`dash-news-row spotlight-card sev-${sev}`}
+                  onMouseMove={handleSpotlightMove}
                   onClick={() => onSelectArticle(item)}
                 >
                   <div className="dash-row-top">
-                    <span className={`sev-pill ${sev}`}>{t.news.severity[sev] || sev}</span>
+                    <span className="sev-inline">
+                      <i className="sev-dot" aria-hidden="true" />
+                      {t.news.severity[sev] || sev}
+                    </span>
                     <span className="badge neutral" style={{ fontSize: 10 }}>{item.sourceName}</span>
                     {hits.length > 0 && (
                       <span className="badge ok" style={{ fontSize: 10 }}>
@@ -454,7 +459,8 @@ export function DashboardMode({
               <button
                 key={k.cveId}
                 type="button"
-                className="dash-news-row sev-critical"
+                className="dash-news-row spotlight-card sev-critical"
+                onMouseMove={handleSpotlightMove}
                 onClick={() => onSelectCve(k.cveId)}
               >
                 <div className="dash-row-top">
@@ -491,7 +497,8 @@ export function DashboardMode({
               <button
                 key={item.id}
                 type="button"
-                className="dash-news-row sev-info"
+                className="dash-news-row spotlight-card sev-info"
+                onMouseMove={handleSpotlightMove}
                 onClick={() => onSelectArticle(item)}
               >
                 <div className="dash-row-top">

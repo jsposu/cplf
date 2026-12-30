@@ -2,8 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { BellRing, Bookmark, CheckCircle2, Search, ShieldAlert } from 'lucide-react';
 import { formatShortDate } from '../utils/format.js';
 import { matchItemToInterests } from '../utils/stackMatch.js';
+import { handleSpotlightMove } from '../utils/spotlight.js';
 
-function CardThumb({ src, sev, sevLabel }) {
+function CardThumb({ src }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) return null;
   return (
@@ -15,7 +16,6 @@ function CardThumb({ src, sev, sevLabel }) {
         onError={() => setFailed(true)}
       />
       <div className="tech-thumb-scrim" />
-      <span className={`sev-pill-float ${sev}`}>{sevLabel}</span>
     </div>
   );
 }
@@ -98,7 +98,8 @@ export function NewsSection({
     return (
       <article
         key={item.id}
-        className={`osu-news-card sev-${sev} ${stackHits.length ? 'stack-hit' : ''} ${featured ? 'featured' : ''}`}
+        className={`osu-news-card spotlight-card sev-${sev} ${stackHits.length ? 'stack-hit' : ''} ${featured ? 'featured' : ''}`}
+        onMouseMove={handleSpotlightMove}
         onClick={() => onSelectArticle(item)}
         role="button"
         tabIndex={0}
@@ -109,12 +110,15 @@ export function NewsSection({
           }
         }}
       >
-        {item.imageUrl && <CardThumb src={item.imageUrl} sev={sev} sevLabel={sevLabel} />}
+        {item.imageUrl && <CardThumb src={item.imageUrl} />}
 
         <div className="card-inner-min">
           <div className="card-top-row">
             <div className="card-top-pills">
-              {!item.imageUrl && <span className={`sev-pill ${sev}`}>{sevLabel}</span>}
+              <span className="sev-inline">
+                <i className="sev-dot" aria-hidden="true" />
+                {sevLabel}
+              </span>
               <span className="badge neutral">{item.sourceName}</span>
               {stackHits.length > 0 && (
                 <span className="badge ok">

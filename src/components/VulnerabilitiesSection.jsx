@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, ShieldAlert, Skull } from 'lucide-react';
 import { formatShortDate } from '../utils/format.js';
+import { handleSpotlightMove } from '../utils/spotlight.js';
 
 export function VulnerabilitiesSection({ t, lang, vulnerabilities, onSelectCve }) {
   const [tab, setTab] = useState('kev');
@@ -57,7 +58,8 @@ export function VulnerabilitiesSection({ t, lang, vulnerabilities, onSelectCve }
             kevList.map((item) => (
               <article
                 key={item.cveId}
-                className="vuln-card sev-critical"
+                className="vuln-card spotlight-card sev-critical"
+                onMouseMove={handleSpotlightMove}
                 onClick={() => onSelectCve(item.cveId)}
                 role="button"
                 tabIndex={0}
@@ -103,7 +105,8 @@ export function VulnerabilitiesSection({ t, lang, vulnerabilities, onSelectCve }
               return (
                 <article
                   key={item.cveId}
-                  className={`vuln-card ${sevClass}`}
+                  className={`vuln-card spotlight-card ${sevClass}`}
+                  onMouseMove={handleSpotlightMove}
                   onClick={() => onSelectCve(item.cveId)}
                   role="button"
                   tabIndex={0}
@@ -116,7 +119,8 @@ export function VulnerabilitiesSection({ t, lang, vulnerabilities, onSelectCve }
                 >
                   <div className="vuln-top">
                     <span className="vuln-id">{item.cveId}</span>
-                    <span className={`sev-pill ${score >= 9 ? 'critical' : 'high'} tabular`}>
+                    <span className="sev-inline tabular">
+                      <i className="sev-dot" aria-hidden="true" />
                       CVSS {score.toFixed(1)}
                     </span>
                   </div>
@@ -145,7 +149,8 @@ export function VulnerabilitiesSection({ t, lang, vulnerabilities, onSelectCve }
               return (
                 <article
                   key={item.cveId}
-                  className={`vuln-card ${item.inKev ? 'sev-critical' : 'sev-high'}`}
+                  className={`vuln-card spotlight-card ${item.inKev ? 'sev-critical' : 'sev-high'}`}
+                  onMouseMove={handleSpotlightMove}
                   onClick={() => onSelectCve(item.cveId)}
                   role="button"
                   tabIndex={0}

@@ -285,7 +285,7 @@ export function DashboardMode({
       return (
         <div key="kpis" className="dash-kpi-strip" style={gridStyle}>
           {kpiCards.map((k) => (
-            <div key={k.label} className="dash-kpi-tile" style={{ borderTopColor: k.accent }}>
+            <div key={k.label} className="dash-kpi-tile">
               <span className="dash-kpi-label">{k.label}</span>
               <strong className="dash-kpi-val tabular">{k.value}</strong>
               <span className="dash-kpi-sub">{k.sub}</span>
@@ -459,8 +459,7 @@ export function DashboardMode({
               <button
                 key={k.cveId}
                 type="button"
-                className="dash-news-row spotlight-card sev-critical"
-                onMouseMove={handleSpotlightMove}
+                className="dash-news-row dash-row-static"
                 onClick={() => onSelectCve(k.cveId)}
               >
                 <div className="dash-row-top">
@@ -497,8 +496,7 @@ export function DashboardMode({
               <button
                 key={item.id}
                 type="button"
-                className="dash-news-row spotlight-card sev-info"
-                onMouseMove={handleSpotlightMove}
+                className="dash-news-row dash-row-static"
                 onClick={() => onSelectArticle(item)}
               >
                 <div className="dash-row-top">

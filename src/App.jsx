@@ -331,7 +331,7 @@ export default function App() {
 
   return (
     <>
-      <AmbientCanvas />
+      {!dashboardMode && <AmbientCanvas />}
       {dashboardMode ? (
         <DashboardMode
           t={t}

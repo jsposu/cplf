@@ -1964,6 +1964,11 @@ img {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  background: #040508;
+}
+
+:root[data-theme='light'] .dash-shell {
+  background: var(--bg);
 }
 
 .dash-shell.with-ticker {
@@ -2027,6 +2032,7 @@ img {
   display: grid;
   gap: 14px;
   align-items: stretch;
+  align-content: start;
   flex: 1;
 }
 
@@ -2037,34 +2043,36 @@ img {
 }
 
 .dash-kpi-tile {
-  padding: 14px 16px;
+  padding: 18px 22px;
+  min-height: 124px;
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--surface-solid);
   border: 1px solid var(--line);
-  border-top: 3px solid var(--accent);
-  backdrop-filter: blur(22px);
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .dash-kpi-label {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--muted);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.07em;
 }
 
 .dash-kpi-val {
-  font-size: 30px;
-  line-height: 1.05;
+  font-size: clamp(38px, 3.6vw, 52px);
+  line-height: 1;
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
+  color: var(--text);
 }
 
 .dash-kpi-sub {
-  font-size: 11.5px;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text-soft);
 }
 
@@ -2113,6 +2121,12 @@ img {
   border-color: rgba(255, 255, 255, 0.12);
 }
 
+.dash-news-row.dash-row-static:hover {
+  background: var(--surface-2);
+  border-color: var(--line);
+  box-shadow: none;
+}
+
 .dash-row-top {
   display: flex;
   align-items: center;
@@ -2137,11 +2151,13 @@ img {
 }
 
 /* Display scales */
-.dash-scale-compact .dash-kpi-val { font-size: 24px; }
+.dash-scale-compact .dash-kpi-tile { min-height: 102px; padding: 14px 16px; }
+.dash-scale-compact .dash-kpi-val { font-size: 32px; }
 .dash-scale-compact .dash-widget { min-height: 280px; }
 .dash-scale-compact .dash-scroll-list { max-height: 300px; }
 
-.dash-scale-tv .dash-kpi-val { font-size: 40px; }
+.dash-scale-tv .dash-kpi-tile { min-height: 150px; padding: 22px 26px; }
+.dash-scale-tv .dash-kpi-val { font-size: 62px; }
 .dash-scale-tv .dash-row-title { font-size: 16px; }
 .dash-scale-tv .dash-row-desc { font-size: 13.5px; }
 .dash-scale-tv .dash-scroll-list { max-height: 520px; }

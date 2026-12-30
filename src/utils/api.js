@@ -48,6 +48,76 @@ export async function apiGetDashboard({ refresh = false } = {}) {
   return json;
 }
 
+export async function apiRefreshLiveTelemetry(currentData) {
+  if (!isStaticHost()) {
+    return apiGetDashboard({ refresh: true });
+  }
+
+  // On GitHub Pages, refresh both the snapshot and CORS-friendly live JSON endpoints
+  const [snapRes, vulnRes, ransomRes, kevRes] = await Promise.allSettled([
+    fetch(`./data/dashboard.json?t=${Date.now()}`).then((r) => (r.ok ? r.json() : null)),
+    fetch('https://landing.ciac.lat/data/vulnerabilidades-resumen.json').then((r) =>
+      r.ok ? r.json() : null
+    ),
+    fetch('https://landing.ciac.lat/data/ransomware-resumen.json').then((r) =>
+      r.ok ? r.json() : null
+    ),
+    fetch(
+      'https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json'
+    ).then((r) => (r.ok ? r.json() : null)),
+  ]);
+
+  const base = (snapRes.status === 'fulfilled' && snapRes.value) || currentData || {};
+  const next = {
+    ...base,
+    generatedAt: new Date().toISOString(),
+    summary: { ...(base.summary || {}) },
+    vulnerabilities: { ...(base.vulnerabilities || {}) },
+    ransomware: {
+      ...(base.ransomware || {}),
+      global: { ...(base.ransomware?.global || {}), kpi: { ...(base.ransomware?.global?.kpi || {}) } },
+      latam: { ...(base.ransomware?.latam || {}), kpi: { ...(base.ransomware?.latam?.kpi || {}) } },
+    },
+  };
+
+  if (vulnRes.status === 'fulfilled' && vulnRes.value) {
+    const v = vulnRes.value;
+    if (v.diario?.publicadas !== undefined) next.summary.cves24h = Number(v.diario.publicadas);
+    if (v.diario?.criticas !== undefined) next.summary.critical24h = Number(v.diario.criticas);
+    if (v.semanal?.nuevasKev !== undefined) next.summary.newKev7d = Number(v.semanal.nuevasKev);
+    if (v.generado) next.summary.intelUpdatedAt = v.generado;
+  }
+
+  if (ransomRes.status === 'fulfilled' && ransomRes.value) {
+    const r = ransomRes.value;
+    if (r.diario?.total !== undefined) next.ransomware.global.kpi.last24h = Number(r.diario.total);
+    if (r.semanal?.total !== undefined) next.ransomware.global.kpi.last7d = Number(r.semanal.total);
+    if (r.diario?.latam !== undefined) next.ransomware.latam.kpi.last24h = Number(r.diario.latam);
+    if (r.semanal?.latam !== undefined) next.ransomware.latam.kpi.last7d = Number(r.semanal.latam);
+  }
+
+  if (kevRes.status === 'fulfilled' && Array.isArray(kevRes.value?.vulnerabilities)) {
+    const vulns = kevRes.value.vulnerabilities;
+    next.summary.kevTotal = vulns.length;
+    next.vulnerabilities.kevRecent = [...vulns]
+      .sort((a, b) => String(b.dateAdded || '').localeCompare(String(a.dateAdded || '')))
+      .slice(0, 30)
+      .map((v) => ({
+        cveId: v.cveID,
+        vendor: v.vendorProject,
+        product: v.product,
+        name: v.vulnerabilityName,
+        description: v.shortDescription,
+        requiredAction: v.requiredAction,
+        dateAdded: v.dateAdded,
+        dueDate: v.dueDate,
+        ransomwareKnown: String(v.knownRansomwareCampaignUse).toLowerCase() === 'known',
+      }));
+  }
+
+  return next;
+}
+
 export async function apiGetCve(rawId, kevRecent = []) {
   const cveId = String(rawId || '').trim().toUpperCase();
   if (!isStaticHost()) {

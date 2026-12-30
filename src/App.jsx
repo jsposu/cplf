@@ -15,8 +15,15 @@ import { SearchModal } from './components/SearchModal.jsx';
 import { AuthModal } from './components/AuthModal.jsx';
 import { ProfileModal } from './components/ProfileModal.jsx';
 import { Footer } from './components/Footer.jsx';
+import { DashboardMode } from './components/DashboardMode.jsx';
 import { computePersonalAlerts } from './utils/stackMatch.js';
-import { apiGetDashboard, apiGetSession, apiOnAuthStateChange, apiUpdateProfile } from './utils/api.js';
+import {
+  apiGetDashboard,
+  apiGetSession,
+  apiOnAuthStateChange,
+  apiRefreshLiveTelemetry,
+  apiUpdateProfile,
+} from './utils/api.js';
 
 const BOOKMARKS_KEY = 'cplf_bookmarks_v1';
 const THEME_KEY = 'cplf_theme_v1';
@@ -48,6 +55,13 @@ export default function App() {
   const [selectedArticle, setSelectedArticle] = useState(null);
   const [selectedCve, setSelectedCve] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [dashboardMode, setDashboardMode] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('mode') === 'dashboard';
+    } catch {
+      return false;
+    }
+  });
 
   const t = STRINGS[lang] || STRINGS.es;
 
@@ -151,6 +165,30 @@ export default function App() {
     );
   }, []);
 
+  const setModeWithUrl = useCallback((enabled) => {
+    setDashboardMode(enabled);
+    try {
+      const url = new URL(window.location.href);
+      if (enabled) url.searchParams.set('mode', 'dashboard');
+      else url.searchParams.delete('mode');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleLiveRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const next = await apiRefreshLiveTelemetry(data);
+      if (next) setData(next);
+    } catch {
+      // Keep current data on transient error
+    } finally {
+      setRefreshing(false);
+    }
+  }, [data]);
+
   const handleNavigate = useCallback((id) => {
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -159,6 +197,20 @@ export default function App() {
   return (
     <>
       <AmbientCanvas />
+      {dashboardMode ? (
+        <DashboardMode
+          t={t}
+          lang={lang}
+          theme={theme}
+          data={data}
+          user={user}
+          refreshing={refreshing}
+          onLiveRefresh={handleLiveRefresh}
+          onSelectArticle={setSelectedArticle}
+          onSelectCve={setSelectedCve}
+          onExit={() => setModeWithUrl(false)}
+        />
+      ) : (
       <div className="app-shell">
         <Navbar
           t={t}
@@ -183,6 +235,7 @@ export default function App() {
           refreshing={refreshing}
           onRefresh={() => loadDashboard({ refresh: true })}
           onOpenSearch={() => setSearchOpen(true)}
+          onEnterDashboard={() => setModeWithUrl(true)}
           onNavigate={handleNavigate}
         />
 
@@ -257,6 +310,7 @@ export default function App() {
 
         <Footer t={t} onNavigate={handleNavigate} />
       </div>
+      )}
 
       <AnimatePresence>
         {selectedArticle && (

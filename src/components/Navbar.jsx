@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, Github, Moon, RefreshCw, Search, Sun } from 'lucide-react';
+import { Bell, Github, Monitor, Moon, RefreshCw, Search, Sun } from 'lucide-react';
 import { TuxLogo } from './TuxLogo.jsx';
 import { UserAvatar } from './UserAvatar.jsx';
 import { NotificationsMenu } from './NotificationsMenu.jsx';
@@ -21,6 +21,7 @@ export function Navbar({
   refreshing,
   onRefresh,
   onOpenSearch,
+  onEnterDashboard,
   onNavigate,
 }) {
   const [notifOpen, setNotifOpen] = useState(false);
@@ -64,6 +65,17 @@ export function Navbar({
       </nav>
 
       <div className="landing-nav-right">
+        <button
+          type="button"
+          className="landing-nav-action"
+          onClick={onEnterDashboard}
+          title={t.dash.enterBtn}
+          aria-label={t.dash.enterBtn}
+        >
+          <Monitor size={14} />
+          <span className="nav-hide-sm">{t.dash.navLabel}</span>
+        </button>
+
         <button
           type="button"
           className="landing-nav-action"
